@@ -13,7 +13,7 @@ It finds your computer's names and network addresses by itself, so there is noth
 ## Get started
 
 ```
-pip install git+https://github.com/yu-ken0207/open-pushscan
+pip install open-pushscan
 open-pushscan setup
 ```
 
@@ -144,7 +144,7 @@ while `setup`'s hooks folder is in use):
 ```yaml
 repos:
   - repo: https://github.com/yu-ken0207/open-pushscan
-    rev: v0.3.0
+    rev: v0.3.1
     hooks:
       - id: open-pushscan
       - id: open-pushscan-commit-msg

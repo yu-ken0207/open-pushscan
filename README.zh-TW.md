@@ -11,7 +11,7 @@ open-pushscan 會在你 commit 和推送前，找出不該公開的東西：你�
 ## 開始使用
 
 ```
-pip install git+https://github.com/yu-ken0207/open-pushscan
+pip install open-pushscan
 open-pushscan setup
 ```
 
@@ -127,7 +127,7 @@ jobs:
 ```yaml
 repos:
   - repo: https://github.com/yu-ken0207/open-pushscan
-    rev: v0.3.0
+    rev: v0.3.1
     hooks:
       - id: open-pushscan
       - id: open-pushscan-commit-msg

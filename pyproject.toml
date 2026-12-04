@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "open-pushscan"
-version = "0.2.1"
+version = "0.3.0"
 description = "Check what you are about to make public: host names, local paths, personal data, keys and AI tool files"
 readme = "README.md"
 requires-python = ">=3.9"

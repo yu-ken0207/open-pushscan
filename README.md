@@ -135,6 +135,22 @@ On GitHub it cannot see your computer's names and addresses, so it checks everyt
 local paths, personal data, AI tool files, and team rules if you save them as a repository secret named
 `OPEN_PUSHSCAN_RULES`.
 
+**Projects that use the pre-commit framework.** If a project manages its hooks with [pre-commit](https://pre-commit.com),
+add open-pushscan to its `.pre-commit-config.yaml` instead of running `setup` (pre-commit will not install its hooks
+while `setup`'s hooks folder is in use):
+
+```yaml
+repos:
+  - repo: https://github.com/yu-ken0207/open-pushscan
+    rev: v0.3.0
+    hooks:
+      - id: open-pushscan
+      - id: open-pushscan-commit-msg
+      - id: open-pushscan-pre-push
+```
+
+Then run `pre-commit install -t pre-commit -t commit-msg -t pre-push`.
+
 **A repository with its own hooks folder.** Some projects set `core.hooksPath` themselves, which hides open-pushscan.
 `open-pushscan status` tells you, and how to connect it.
 

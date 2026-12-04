@@ -120,6 +120,20 @@ jobs:
 
 在 GitHub 上它看不到你電腦的名稱和位址，所以只查其他項目：金鑰、內網 IP、本機路徑、個人資料、AI 工具檔案；把團隊規則存成名為 `OPEN_PUSHSCAN_RULES` 的 repo secret，也會一起查。
 
+**用 pre-commit 框架的專案。** 如果專案用 [pre-commit](https://pre-commit.com) 管理 hook，就不要跑 `setup`（`setup` 裝好後，pre-commit 不會安裝它自己的 hook），改在專案的 `.pre-commit-config.yaml` 加上：
+
+```yaml
+repos:
+  - repo: https://github.com/yu-ken0207/open-pushscan
+    rev: v0.3.0
+    hooks:
+      - id: open-pushscan
+      - id: open-pushscan-commit-msg
+      - id: open-pushscan-pre-push
+```
+
+再執行 `pre-commit install -t pre-commit -t commit-msg -t pre-push`。
+
 **repo 自己設了 hooks 資料夾。** 有些專案自己設了 `core.hooksPath`，會讓 open-pushscan 在那裡不起作用。`open-pushscan status` 會告訴你，也會教你怎麼接上。
 
 **讓 AI 助手寫程式（Claude Code、Codex）。** `setup` 會在 Claude Code 和 Codex 的設定裡加一道檢查，擋下常見的繞過做法：`--no-verify`、改 `core.hooksPath`、改設定資料夾，以及執行 `open-pushscan allow` 或 `uninstall`。也會在它們的說明檔（`CLAUDE.md`、`AGENTS.md`）加一小段：照報告修改，覺得是誤判就來問你。Codex 要再做一步：打開 Codex 輸入 `/hooks`，信任 open-pushscan 的檢查。`open-pushscan status` 會顯示它們有沒有受到保護。

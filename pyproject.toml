@@ -11,6 +11,21 @@ requires-python = ">=3.9"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 dependencies = []
+keywords = ["git", "git-hooks", "pre-commit", "pre-push", "privacy", "secrets", "leak", "github-actions"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Topic :: Security",
+    "Topic :: Software Development :: Version Control :: Git",
+]
+
+[project.urls]
+Homepage = "https://github.com/yu-ken0207/open-pushscan"
+Issues = "https://github.com/yu-ken0207/open-pushscan/issues"
+"GitHub Action" = "https://github.com/marketplace/actions/open-pushscan"
 
 [project.scripts]
 open-pushscan = "open_pushscan.cli:main"

@@ -1,12 +1,14 @@
 # open-pushscan
 
-**English** | [繁體中文](README.zh-TW.md)
+**English** | [繁體中文](https://github.com/yu-ken0207/open-pushscan/blob/main/README.zh-TW.md)
 
 Before you commit or push, open-pushscan looks for things that should not be public: who you are, your computer's
 names, your organisation's internal details, passwords and keys. If it finds any, it stops the commit or push and
 tells you how to fix it.
 
 It finds your computer's names and network addresses by itself, so there is nothing to set up.
+
+![open-pushscan stops a commit and says why and how to fix each item; after the fix, the commit goes through](https://raw.githubusercontent.com/yu-ken0207/open-pushscan/main/docs/demo.gif)
 
 ## Get started
 

@@ -2,9 +2,9 @@
 
 [English](README.md) | **繁體中文**
 
-程式碼推到公開的地方之前，open-pushscan 會檢查裡面有沒有會讓人知道你是誰、用哪台電腦、公司內部資訊的東西，以及密碼和金鑰。有的話就擋下這次 commit 或推送，用白話告訴你找到什麼、為什麼不該公開、怎麼改。
+open-pushscan 會在你 commit 和推送前，找出不該公開的東西：你的身分、電腦名稱、公司內部資料、密碼和金鑰。找到就擋下來，並告訴你怎麼改。
 
-它會自己找出你電腦的名稱和位址，不用做任何設定。
+你電腦的名稱和網路位址，它會自己找出來，不用另外設定。
 
 ## 開始使用
 
@@ -13,12 +13,17 @@ pip install git+https://github.com/yu-ken0207/open-pushscan
 open-pushscan setup
 ```
 
-這樣就好了。之後照常 commit、push，有問題才會出現。
+這樣就好了。之後照常 commit、push，只有找到問題時它才會出聲。
 
-`setup` 會做四件事：讓這台電腦上所有 repo（包括之後 clone 的）都受到保護、找出你的指紋並列給你看、問你要不要接團隊規則（按 Enter 跳過），以及如果你用 Claude Code 或 Codex，讓它們不能繞過檢查（見下面）。
+`setup` 會：
 
-> 打 `open-pushscan` 說找不到指令？（Windows 常見，pip 把它放在不在 PATH 裡的資料夾。）改打
-> `python -m open_pushscan`，例如 `python -m open_pushscan setup`。open-pushscan 自己的訊息會直接顯示你電腦上能用的寫法。
+- 讓這台電腦上的每個 repo 都會被檢查，之後 clone 的也算
+- 找出會透露你身分的名稱和網路位址（下面稱為「指紋」），列給你看
+- 問你有沒有團隊規則要用，沒有就按 Enter
+- 有裝 Claude Code 或 Codex 的話，讓它們沒辦法跳過檢查
+
+> 輸入 `open-pushscan` 卻顯示找不到指令？Windows 常遇到這種情況，因為 pip 把它裝在 PATH 以外的資料夾。改用
+> `python -m open_pushscan` 就行，例如 `python -m open_pushscan setup`。open-pushscan 的提示也會直接用你電腦上能執行的寫法。
 
 ## 找到問題時
 
@@ -39,8 +44,8 @@ open-pushscan 擋下了這次推送（目的地是公開的 repo）
 確定第 1 項沒問題：open-pushscan allow 1
 ```
 
-- **照著改**，改好再 commit 一次。
-- **確定沒問題**：`open-pushscan allow 1`（照報告上的編號）。它會請你確認，而且只能在你自己的終端機執行，AI 助手沒辦法替你放行。也可以在那一行最後加上 `open-pushscan: allow`；之後每次 commit 都會把這種行列出來提醒你，不是你加的也看得到。
+- **照報告改**：改完再 commit 一次。
+- **確定沒問題**：`open-pushscan allow 1`（照報告上的編號）。執行時會再問你一次，而且只能在你自己開的終端機執行，AI 助手沒辦法替你放行。也可以在那一行最後面加上 `open-pushscan: allow`；加了這個的行，每次 commit 都會被列出來，萬一是別人加的，你也會發現。
 - **推到私人 repo**：一樣會列出來提醒你，但不會擋。
 
 ## 檢查什麼
@@ -73,8 +78,8 @@ open-pushscan 擋下了這次推送（目的地是公開的 repo）
 
 | 指令 | 做什麼 |
 |---|---|
-| `open-pushscan setup` | 第一次用：裝好、找指紋、接團隊規則 |
-| `open-pushscan check` | 現在檢查目前的 repo（還沒 commit 的修改和還沒推的 commit） |
+| `open-pushscan setup` | 第一次使用：安裝、找出指紋、設定團隊規則 |
+| `open-pushscan check` | 馬上檢查這個 repo（還沒 commit 的修改，和還沒推上去的 commit） |
 | `open-pushscan check --history` | 檢查整段歷史 |
 | `open-pushscan publish-check` | 私人 repo 改公開前，該看的全部看一遍 |
 | `open-pushscan allow 編號` | 上一份報告的第幾項以後不再提醒（會請你確認） |
@@ -83,9 +88,9 @@ open-pushscan 擋下了這次推送（目的地是公開的 repo）
 
 ## 常見情況
 
-**私人 repo 要改公開。** 跑 `open-pushscan publish-check`。它會檢查整段歷史、告訴你怎麼清，也會看 GitHub 上的 Release、issue、PR 和 wiki。要特別注意：改寫過歷史的 repo，GitHub 還是會留著舊的 commit，知道編號的人就讀得到。清好的歷史請推到一個全新的 repo，不要直接把舊的改成公開。
+**私人 repo 要改公開。** 跑 `open-pushscan publish-check`。它會檢查整段歷史、告訴你怎麼清，也會看 GitHub 上的 Release、issue、PR 和 wiki。要特別注意：改寫過歷史的 repo，GitHub 還是會留著舊的 commit，知道 commit 編號的人就讀得到。清好的歷史請推到一個全新的 repo，不要直接把舊的改成公開。
 
-**團隊規則。** 在一個私人 GitHub repo 裡放 `.txt` 檔，一行一個名稱，再讓團隊成員有權限讀。每個人跑一次 `open-pushscan setup --team <網址>`，之後每天自動更新。
+**團隊規則。** 在一個私人 GitHub repo 裡放 `.txt` 檔，一行一個名稱，再開讀取權限給團隊成員。每個人跑一次 `open-pushscan setup --team <網址>`，之後每天自動更新。
 
 ```
 # 一般的字：當成完整的詞來比對，不分大小寫
@@ -113,11 +118,11 @@ jobs:
           team-rules: ${{ secrets.OPEN_PUSHSCAN_RULES }}  # 可以不加
 ```
 
-在 GitHub 上它看不到你電腦的名稱和位址，所以只查其他項目：金鑰、內部位址、本機路徑、個人資料、AI 工具檔案；把團隊規則存成名為 `OPEN_PUSHSCAN_RULES` 的 repo secret，也會一起查。
+在 GitHub 上它看不到你電腦的名稱和位址，所以只查其他項目：金鑰、內網 IP、本機路徑、個人資料、AI 工具檔案；把團隊規則存成名為 `OPEN_PUSHSCAN_RULES` 的 repo secret，也會一起查。
 
 **repo 自己設了 hooks 資料夾。** 有些專案自己設了 `core.hooksPath`，會讓 open-pushscan 在那裡不起作用。`open-pushscan status` 會告訴你，也會教你怎麼接上。
 
-**讓 AI 助手寫程式（Claude Code、Codex）。** `setup` 會在它們裡面加一個檢查，擋掉常見的繞過方式：`--no-verify`、改 `core.hooksPath`、改設定資料夾，以及執行 `open-pushscan allow` 或 `uninstall`。也會在它們的說明檔（`CLAUDE.md`、`AGENTS.md`）加一小段：照報告修改，覺得是誤判就來問你。Codex 要再做一步：打開 Codex 輸入 `/hooks`，信任 open-pushscan 的檢查。`open-pushscan status` 會顯示它們有沒有受到保護。
+**讓 AI 助手寫程式（Claude Code、Codex）。** `setup` 會在 Claude Code 和 Codex 的設定裡加一道檢查，擋下常見的繞過做法：`--no-verify`、改 `core.hooksPath`、改設定資料夾，以及執行 `open-pushscan allow` 或 `uninstall`。也會在它們的說明檔（`CLAUDE.md`、`AGENTS.md`）加一小段：照報告修改，覺得是誤判就來問你。Codex 要再做一步：打開 Codex 輸入 `/hooks`，信任 open-pushscan 的檢查。`open-pushscan status` 會顯示它們有沒有受到保護。
 
 **這一次先跳過檢查。** `git push --no-verify` 會跳過所有檢查，請確定沒問題再用。
 
@@ -125,11 +130,11 @@ jobs:
 
 全部放在你的電腦上（Linux 和 macOS 是 `~/.config/open-pushscan`，Windows 是 `%APPDATA%\open-pushscan`），不會放進任何 repo：
 
-- `fingerprints.txt`：會被當成你的指紋的名稱和位址。要多查就加一行；不想查的，在那一行最前面加上 `-`。
-- `rules.txt`：你自己的字或規則，格式跟團隊規則一樣。
+- `fingerprints.txt`：你的指紋，也就是會透露你身分的名稱和網路位址。想多查一個就加一行；不想查的，在那一行最前面加 `-`。
+- `rules.txt`：你自己要查的詞或規則，格式跟團隊規則一樣。
 - `allowed.json`：用 `open-pushscan allow` 放行的項目。
 
-唯一會連網的，是不登入地問 GitHub 這個 repo 是不是公開的。
+它只有一件事會連網：去問 GitHub 這個 repo 是不是公開的，而且不會用你的帳號登入。
 
 ## 需要什麼
 

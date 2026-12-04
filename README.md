@@ -2,11 +2,11 @@
 
 **English** | [繁體中文](README.zh-TW.md)
 
-Before your code goes public, open-pushscan checks it for anything that tells people who you are, which computer you
-use, or what is internal to your organisation, and for passwords and keys. If it finds something, it stops the
-commit or push and tells you, in plain words, what it found, why it matters and how to fix it.
+Before you commit or push, open-pushscan looks for things that should not be public: who you are, your computer's
+names, your organisation's internal details, passwords and keys. If it finds any, it stops the commit or push and
+tells you how to fix it.
 
-It works out your computer's names and addresses by itself, so there is nothing to configure.
+It finds your computer's names and network addresses by itself, so there is nothing to set up.
 
 ## Get started
 
@@ -15,15 +15,18 @@ pip install git+https://github.com/yu-ken0207/open-pushscan
 open-pushscan setup
 ```
 
-That's it. Commit and push as usual; you only hear from open-pushscan when something is wrong.
+That's it. Commit and push as usual; open-pushscan only speaks up when it finds something.
 
-`setup` does four things: protects every repository on this computer (including ones you clone later), finds your
-fingerprints and shows them to you, asks whether you want to connect team rules (press Enter to skip), and, if you use
-Claude Code or Codex, stops them from going around the checks (see below).
+`setup`:
 
-> `open-pushscan` not found? (Common on Windows, where pip may put it in a folder that is not on PATH.) Use
-> `python -m open_pushscan` instead, for example `python -m open_pushscan setup`. open-pushscan's own messages already
-> show the form that works on your computer.
+- makes every repository on this computer checked, including ones you clone later
+- finds the names and network addresses that identify you (called "fingerprints" below) and shows them to you
+- asks whether you have team rules to use; press Enter if not
+- if you have Claude Code or Codex, stops them from skipping the checks
+
+> Typed `open-pushscan` and got "command not found"? This is common on Windows, where pip installs it in a folder
+> outside PATH. Use `python -m open_pushscan` instead, for example `python -m open_pushscan setup`. open-pushscan's
+> own messages also show the form that runs on your computer.
 
 ## When something is found
 
@@ -44,10 +47,11 @@ Fix these, commit again, then push.
 If item 1 is fine: open-pushscan allow 1
 ```
 
-- **Fix it**, then commit again.
-- **It's fine?** `open-pushscan allow 1` (use the number from the report). It asks you to confirm and only works in
-  your own terminal, so an AI assistant cannot allow things for you. You can also add `open-pushscan: allow` to the end
-  of that line; every commit then lists such lines as a reminder, so you notice one you did not add.
+- **Fix what the report says**, then commit again.
+- **It's fine?** `open-pushscan allow 1` (use the number from the report). It asks you once more and only works in a
+  terminal you opened yourself, so an AI assistant cannot allow things for you. You can also add
+  `open-pushscan: allow` to the end of that line; lines with it are listed on every commit, so if someone else added
+  one, you will notice.
 - **Pushing to a private repository?** You get the same list as a reminder, but nothing is stopped.
 
 ## What it checks
@@ -81,8 +85,8 @@ as public.
 
 | Command | What it does |
 |---|---|
-| `open-pushscan setup` | First time: install, find fingerprints, connect team rules |
-| `open-pushscan check` | Check the current repository now (uncommitted changes and unpushed commits) |
+| `open-pushscan setup` | First time: install, find fingerprints, set up team rules |
+| `open-pushscan check` | Check this repository right now (uncommitted changes, and commits not pushed yet) |
 | `open-pushscan check --history` | Check the whole history |
 | `open-pushscan publish-check` | Everything to look at before making a private repository public |
 | `open-pushscan allow N` | Stop reporting item N of the last report (asks you to confirm) |
@@ -93,10 +97,10 @@ as public.
 
 **Making a private repository public.** Run `open-pushscan publish-check`. It checks the whole history, tells you how
 to clean it, and looks at releases, issues, pull requests and the wiki on GitHub. One thing to know: if you rewrite a
-repository's history, GitHub still keeps the old commits, readable by anyone who knows their id. Push the cleaned
+repository's history, GitHub still keeps the old commits, readable by anyone who knows the commit id. Push the cleaned
 history to a brand-new repository instead of switching the old one to public.
 
-**Team rules.** Put one name per line in a `.txt` file in a private GitHub repository and give your team access. Each
+**Team rules.** Put one name per line in a `.txt` file in a private GitHub repository and give your team read access. Each
 person runs `open-pushscan setup --team <address>`; the rules update once a day.
 
 ```
@@ -127,15 +131,15 @@ jobs:
           team-rules: ${{ secrets.OPEN_PUSHSCAN_RULES }}  # optional
 ```
 
-On GitHub it cannot see your computer's names and addresses, so it checks everything else: keys, private addresses,
+On GitHub it cannot see your computer's names and addresses, so it checks everything else: keys, private IP addresses,
 local paths, personal data, AI tool files, and team rules if you save them as a repository secret named
 `OPEN_PUSHSCAN_RULES`.
 
 **A repository with its own hooks folder.** Some projects set `core.hooksPath` themselves, which hides open-pushscan.
 `open-pushscan status` tells you, and how to connect it.
 
-**Letting an AI assistant write code (Claude Code, Codex).** `setup` adds a check to them that stops the usual ways
-around open-pushscan: `--no-verify`, changing `core.hooksPath`, editing the settings folder, and running
+**Letting an AI assistant write code (Claude Code, Codex).** `setup` adds a check to the settings of Claude Code and
+Codex that stops the usual ways around open-pushscan: `--no-verify`, changing `core.hooksPath`, editing the settings folder, and running
 `open-pushscan allow` or `uninstall`. It also adds a short note to their instructions (`CLAUDE.md`, `AGENTS.md`): fix
 what the report says, and ask you when they think something is a false alarm. For Codex, open it once, type `/hooks`
 and trust the open-pushscan check. `open-pushscan status` shows whether they are protected.
@@ -147,12 +151,12 @@ and trust the open-pushscan check. `open-pushscan status` shows whether they are
 Everything stays on your computer (`~/.config/open-pushscan` on Linux and macOS, `%APPDATA%\open-pushscan` on
 Windows), never inside a repository:
 
-- `fingerprints.txt`: names and addresses that identify you. Add a line to check more; put `-` in front of a line to
-  stop checking it.
-- `rules.txt`: your own words or patterns, same format as team rules.
+- `fingerprints.txt`: your fingerprints, the names and network addresses that identify you. Add a line to check one
+  more; put `-` in front of a line to stop checking it.
+- `rules.txt`: words or patterns you want checked, same format as team rules.
 - `allowed.json`: items you allowed with `open-pushscan allow`.
 
-The only thing sent over the network is a question to GitHub (without signing in) about whether a repository is public.
+It goes online for one thing only: asking GitHub whether a repository is public, without signing in to your account.
 
 ## Requirements
 

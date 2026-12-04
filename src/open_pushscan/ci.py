@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import os
 import subprocess
-import sys
 
 from . import config, gitscan, report
 from .i18n import t
@@ -15,7 +14,19 @@ from .scanner import Scanner, gitleaks
 ZERO = '0' * 40
 
 
+def _git(*args) -> str:
+    p = subprocess.run(['git', *args], capture_output=True)
+    return p.stdout.decode().strip() if p.returncode == 0 else ''
+
+
+def _exists(sha) -> bool:
+    return bool(sha) and subprocess.run(['git', 'cat-file', '-e', f'{sha}^{{commit}}'], capture_output=True).returncode == 0
+
+
 def _range() -> list:
+    # a checkout without `fetch-depth: 0` has only the latest commit; get the rest so the pushed range can be read
+    if _git('rev-parse', '--is-shallow-repository') == 'true':
+        subprocess.run(['git', 'fetch', '--no-tags', '--quiet', '--unshallow', 'origin'], capture_output=True)
     event = os.environ.get('GITHUB_EVENT_NAME', '')
     try:
         with open(os.environ.get('GITHUB_EVENT_PATH', ''), encoding='utf-8') as f:
@@ -25,15 +36,14 @@ def _range() -> list:
     if event.startswith('pull_request'):
         base = data.get('pull_request', {}).get('base', {}).get('sha')
         head = data.get('pull_request', {}).get('head', {}).get('sha')
-        if base and head:
-            mb = subprocess.run(['git', 'merge-base', base, head], capture_output=True).stdout.decode().strip()
-            return [f'{mb or base}..{head}']
+        if _exists(base) and _exists(head):
+            return [f"{_git('merge-base', base, head) or base}..{head}"]
     before, after = data.get('before'), data.get('after') or os.environ.get('GITHUB_SHA', 'HEAD')
-    if before and before != ZERO:
+    if before != ZERO and _exists(before):  # after a force push the old commit may be gone
         return [f'{before}..{after}']
     default = data.get('repository', {}).get('default_branch')
     if default:
-        mb = subprocess.run(['git', 'merge-base', f'origin/{default}', after], capture_output=True).stdout.decode().strip()
+        mb = _git('merge-base', f'origin/{default}', after)
         if mb and mb != after:
             return [f'{mb}..{after}']
     return [after]

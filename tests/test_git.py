@@ -1,6 +1,5 @@
 """Whole flows in a temporary home: setup, commit, push, allow, private repos, other hooks."""
 import os
-import subprocess
 import sys
 import unittest
 
@@ -151,6 +150,16 @@ class Flows(unittest.TestCase):
         self.assertIn('notes.md line 1', r.stdout.decode())
         r = self.sb.ops('check', '--history', cwd=repo)
         self.assertEqual(r.returncode, 0, r.stdout.decode())
+
+    def test_ci_after_force_push(self):
+        repo = self.sb.repo(remote=None)
+        self.write(repo, 'a.txt', 'clean\n')
+        self.assertEqual(self.commit(repo).returncode, 0)
+        event = os.path.join(self.sb.root, 'event.json')
+        with open(event, 'w') as f:
+            f.write('{"before": "%s", "after": "HEAD"}' % ('1' * 40))
+        r = self.sb.ops('ci', cwd=repo, env={'GITHUB_EVENT_NAME': 'push', 'GITHUB_EVENT_PATH': event})
+        self.assertEqual(r.returncode, 0, r.stdout.decode() + r.stderr.decode())
 
     def test_uninstall(self):
         r = self.sb.ops('uninstall')

@@ -212,7 +212,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: yu-ken0207/open-pushscan@main
+      - uses: yu-ken0207/open-pushscan@v0
         with:
           team-rules: ${{ secrets.OPEN_PUSHSCAN_RULES }}
 """

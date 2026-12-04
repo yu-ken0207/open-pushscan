@@ -11,7 +11,7 @@ It works out your computer's names and addresses by itself, so there is nothing 
 ## Get started
 
 ```
-pip install open-pushscan
+pip install git+https://github.com/yu-ken0207/open-pushscan
 open-pushscan setup
 ```
 
@@ -21,7 +21,9 @@ That's it. Commit and push as usual; you only hear from open-pushscan when somet
 fingerprints and shows them to you, asks whether you want to connect team rules (press Enter to skip), and, if you use
 Claude Code or Codex, stops them from going around the checks (see below).
 
-> Not on PyPI yet? Install from GitHub instead: `pip install git+https://github.com/yu-ken0207/open-pushscan`
+> `open-pushscan` not found? (Common on Windows, where pip may put it in a folder that is not on PATH.) Use
+> `python -m open_pushscan` instead, for example `python -m open_pushscan setup`. open-pushscan's own messages already
+> show the form that works on your computer.
 
 ## When something is found
 
@@ -106,8 +108,28 @@ re:\bEXC-\d{4}\b
 ```
 
 **Checks on GitHub too.** In a repository, run `open-pushscan setup --github-action`, then commit and push the file it
-creates. GitHub then checks every push and pull request, including edits made on the website. To use team rules
-there, save them as a repository secret named `OPEN_PUSHSCAN_RULES`.
+creates. GitHub then checks every push and pull request, including edits made on the website. Or add it to a workflow
+yourself:
+
+```yaml
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  open-pushscan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # lets it see every commit in the push
+      - uses: yu-ken0207/open-pushscan@v0
+        with:
+          team-rules: ${{ secrets.OPEN_PUSHSCAN_RULES }}  # optional
+```
+
+On GitHub it cannot see your computer's names and addresses, so it checks everything else: keys, private addresses,
+local paths, personal data, AI tool files, and team rules if you save them as a repository secret named
+`OPEN_PUSHSCAN_RULES`.
 
 **A repository with its own hooks folder.** Some projects set `core.hooksPath` themselves, which hides open-pushscan.
 `open-pushscan status` tells you, and how to connect it.

@@ -5,16 +5,24 @@ inputs:
     description: Team rules (one per line), usually from a secret
     required: false
     default: ''
+branding:
+  icon: shield
+  color: blue
 runs:
   using: composite
   steps:
-    - uses: actions/setup-python@v5
+    - id: python
+      uses: actions/setup-python@v5
       with:
         python-version: '3.12'
-    - shell: bash
-      run: python -m pip install --quiet "${{ github.action_path }}"
+        update-environment: false  # leave the Python of the rest of the job alone
     - shell: bash
       env:
+        PY: ${{ steps.python.outputs.python-path }}
+      run: '"$PY" -m pip install --quiet "${{ github.action_path }}"'
+    - shell: bash
+      env:
+        PY: ${{ steps.python.outputs.python-path }}
         INPUT_TEAM_RULES: ${{ inputs.team-rules }}
         OPEN_PUSHSCAN_HOME: ${{ runner.temp }}/open-pushscan
-      run: open-pushscan ci
+      run: '"$PY" -m open_pushscan ci'

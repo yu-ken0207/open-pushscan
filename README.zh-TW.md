@@ -9,7 +9,7 @@
 ## 開始使用
 
 ```
-pip install open-pushscan
+pip install git+https://github.com/yu-ken0207/open-pushscan
 open-pushscan setup
 ```
 
@@ -17,7 +17,8 @@ open-pushscan setup
 
 `setup` 會做四件事：讓這台電腦上所有 repo（包括之後 clone 的）都受到保護、找出你的指紋並列給你看、問你要不要接團隊規則（按 Enter 跳過），以及如果你用 Claude Code 或 Codex，讓它們不能繞過檢查（見下面）。
 
-> 還沒上 PyPI 的話，改從 GitHub 裝：`pip install git+https://github.com/yu-ken0207/open-pushscan`
+> 打 `open-pushscan` 說找不到指令？（Windows 常見，pip 把它放在不在 PATH 裡的資料夾。）改打
+> `python -m open_pushscan`，例如 `python -m open_pushscan setup`。open-pushscan 自己的訊息會直接顯示你電腦上能用的寫法。
 
 ## 找到問題時
 
@@ -94,7 +95,25 @@ project-falcon
 re:\bEXC-\d{4}\b
 ```
 
-**在 GitHub 上也檢查。** 在 repo 裡跑 `open-pushscan setup --github-action`，把它建好的檔案 commit 並推上去。之後 GitHub 每次收到推送或 PR 都會檢查，連在網頁上直接改的內容也擋得到。要在那裡也用團隊規則，把規則存成名為 `OPEN_PUSHSCAN_RULES` 的 repo secret。
+**在 GitHub 上也檢查。** 在 repo 裡跑 `open-pushscan setup --github-action`，把它建好的檔案 commit 並推上去。之後 GitHub 每次收到推送或 PR 都會檢查，連在網頁上直接改的內容也擋得到。也可以自己加進 workflow：
+
+```yaml
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  open-pushscan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # 讓它看得到這次推送的每個 commit
+      - uses: yu-ken0207/open-pushscan@v0
+        with:
+          team-rules: ${{ secrets.OPEN_PUSHSCAN_RULES }}  # 可以不加
+```
+
+在 GitHub 上它看不到你電腦的名稱和位址，所以只查其他項目：金鑰、內部位址、本機路徑、個人資料、AI 工具檔案；把團隊規則存成名為 `OPEN_PUSHSCAN_RULES` 的 repo secret，也會一起查。
 
 **repo 自己設了 hooks 資料夾。** 有些專案自己設了 `core.hooksPath`，會讓 open-pushscan 在那裡不起作用。`open-pushscan status` 會告訴你，也會教你怎麼接上。
 

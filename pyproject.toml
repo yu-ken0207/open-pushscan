@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "open-pushscan"
+version = "0.2.0"
+description = "Check what you are about to make public: host names, local paths, personal data, keys and AI tool files"
+readme = "README.md"
+requires-python = ">=3.9"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+dependencies = []
+
+[project.scripts]
+open-pushscan = "open_pushscan.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

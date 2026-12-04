@@ -26,7 +26,7 @@ class Catches(unittest.TestCase):
         ('data = "C:\\\\Users\\\\JDOE\\\\x.csv"', 'fingerprint'),
         ('open("/Users/alice/notes.txt")', 'local-path'),  # open-pushscan: allow
         ('host = "10.20.30.40"', 'private-ip'),  # open-pushscan: allow
-        ('ping 100.101.102.103', 'private-ip'),
+        ('ping 100.101.102.103', 'private-ip'),  # open-pushscan: allow
         ('addr fd12:3456:789a::1', 'private-ipv6'),  # open-pushscan: allow
         ('url = "https://box.tail0a1b2c.ts.net/"', 'internal-host'),  # open-pushscan: allow
         ('url = "http://nas.home.lan/share"', 'internal-host'),  # open-pushscan: allow

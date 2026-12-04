@@ -289,11 +289,18 @@ def cmd_hook(args) -> int:
         vis = visibility.check(url)
         return _finish(scanner.scan_message(message, ''), 'commit', vis, key, l)
     if name == 'pre-push':
-        push_url = args.rest[1] if len(args.rest) > 1 else url
+        env = os.environ
+        if env.get('PRE_COMMIT_TO_REF'):  # run by the pre-commit framework: what is pushed comes in variables
+            push_url = env.get('PRE_COMMIT_REMOTE_URL') or url
+            pushed = (f"{env.get('PRE_COMMIT_LOCAL_BRANCH') or 'HEAD'} {env['PRE_COMMIT_TO_REF']} "
+                      f"{env.get('PRE_COMMIT_REMOTE_BRANCH') or '-'} {env.get('PRE_COMMIT_FROM_REF') or gitscan.ZERO}")
+        else:
+            push_url = args.rest[1] if len(args.rest) > 1 else url
+            pushed = sys.stdin.read()
         vis = visibility.check(push_url)
         config.update_team()
         scanner = Scanner(repo=key)
-        ranges, tags = gitscan.pushed_ranges(sys.stdin.read())
+        ranges, tags = gitscan.pushed_ranges(pushed)
         seen, findings = set(), []
         for rng in ranges:
             for c in gitscan.commits(rng):

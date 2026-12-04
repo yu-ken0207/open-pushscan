@@ -177,6 +177,18 @@ class Flows(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout.decode())
         self.assertIn('no new commits', r.stdout.decode())
 
+    def test_push_through_pre_commit_framework(self):
+        repo = self.private_repo()
+        self.write(repo, 'app.py', LEAKY)
+        self.assertEqual(self.commit(repo, public=False).returncode, 0)
+        head = self.sb.git('rev-parse', 'HEAD', cwd=repo).stdout.decode().strip()
+        env = {'PRE_COMMIT_TO_REF': head, 'PRE_COMMIT_FROM_REF': '', 'PRE_COMMIT_LOCAL_BRANCH': 'refs/heads/main',
+               'PRE_COMMIT_REMOTE_BRANCH': 'refs/heads/main', 'PRE_COMMIT_REMOTE_URL': 'https://github.com/someone/demo.git',
+               'OPEN_PUSHSCAN_VISIBILITY': 'public'}
+        r = self.sb.ops('hook', 'pre-push', cwd=repo, env=env)  # the framework gives no input, only these variables
+        self.assertEqual(r.returncode, 1, r.stderr.decode())
+        self.assertIn('stopped this push', r.stderr.decode())
+
     def test_uninstall(self):
         r = self.sb.ops('uninstall')
         self.assertEqual(r.returncode, 0)

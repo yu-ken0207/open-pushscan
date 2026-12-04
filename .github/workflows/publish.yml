@@ -1,0 +1,21 @@
+name: publish
+# Uploads the package to PyPI when a release is published. Uses PyPI's trusted publishing: no password or token is
+# stored; PyPI checks that the upload comes from this workflow in this repository.
+on:
+  release:
+    types: [published]
+permissions:
+  contents: read
+jobs:
+  pypi:
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --quiet build && python -m build
+      - uses: pypa/gh-action-pypi-publish@release/v1

@@ -1,0 +1,26 @@
+# For people who manage their git hooks with the pre-commit framework (https://pre-commit.com).
+# Use these instead of `open-pushscan setup`: pre-commit will not install its hooks while core.hooksPath is set.
+- id: open-pushscan
+  name: open-pushscan
+  description: Stop commits that would make private details public (host names, local paths, personal data, keys, AI tool files)
+  entry: open-pushscan hook pre-commit
+  language: python
+  pass_filenames: false
+  stages: [pre-commit]
+  minimum_pre_commit_version: '3.2.0'
+- id: open-pushscan-commit-msg
+  name: open-pushscan (commit message)
+  description: Check the commit message, for example for AI tool signatures
+  entry: open-pushscan hook commit-msg
+  language: python
+  stages: [commit-msg]
+  minimum_pre_commit_version: '3.2.0'
+- id: open-pushscan-pre-push
+  name: open-pushscan (push)
+  description: Check every commit and tag being pushed
+  entry: open-pushscan hook pre-push
+  language: python
+  pass_filenames: false
+  always_run: true
+  stages: [pre-push]
+  minimum_pre_commit_version: '3.2.0'

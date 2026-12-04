@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
+import sys
 
 from . import config, gitscan, report, visibility
 from .i18n import command, t
@@ -78,7 +79,7 @@ def run(l: str) -> int:
     print(tx('step_history', l, n=len(changes)))
     print(tx('history_found', l, n=len(items)) if items else tx('history_clean', l))
     if notes:
-        print(report.render_notes(notes, l), end='')
+        print(report.fit(report.render_notes(notes, l), sys.stdout), end='')
     print()
 
     print(tx('step_clean', l))
@@ -155,6 +156,7 @@ def run(l: str) -> int:
     all_items = report.group(findings + report.split(github_findings)[0])
     if all_items:
         report.save(key, all_items)
-        print(report.render(all_items, t('check_found', l, n=len(all_items)), [t('foot_allow_any', l)], l, limit=200))
+        print(report.fit(report.render(all_items, t('check_found', l, n=len(all_items)), [t('foot_allow_any', l)], l,
+                                       limit=200), sys.stdout))
     print(tx('done_fix', l) if all_items or not all(ok for _, ok in checks[:2]) else tx('done_ok', l))
     return 1 if all_items else 0

@@ -1,6 +1,10 @@
 """Turn findings into a short report people can act on, and remember it for `open-pushscan allow N`."""
 from __future__ import annotations
 
+import os
+import re
+import unicodedata
+
 from . import config
 from .fingerprints import label_text
 from .i18n import t
@@ -115,6 +119,73 @@ def render(items: list, header: str, footer: list, l: str, limit: int = SHOW_MAX
         out.append('')
     out += footer
     return '\n'.join(out).rstrip() + '\n'
+
+
+LABEL = re.compile(r'(\s*)(\d+\. |[^\s:：]{1,6}(?:: |：))?')
+NO_LINE_START = set('，。、；：！？）」』》,.;:!?)]}…')
+NO_LINE_END = set('（「『《')
+
+
+def _width(text: str) -> int:
+    return sum(2 if unicodedata.east_asian_width(c) in 'WF' else 1 for c in text)
+
+
+def _tokens(line: str) -> list:
+    """Words, runs of spaces, and single wide (CJK) characters: the places a line may break."""
+    out = []
+    for c in line:
+        kind = 'space' if c == ' ' else 'wide' if unicodedata.east_asian_width(c) in 'WF' else 'word'
+        if out and kind != 'wide' and out[-1][0] == kind:
+            out[-1][1] += c
+        else:
+            out.append([kind, c])
+    return [text for _, text in out]
+
+
+def wrap_line(line: str, cols: int) -> list:
+    """Break a line between words (or between CJK characters) so it fits in `cols`. Continuation lines are
+    indented under the text after the label (`Why: `, `1. `), so a wrapped item still reads as one block."""
+    if _width(line) <= cols:
+        return [line]
+    lead = LABEL.match(line).group(0)
+    indent = ' ' * (_width(lead) if _width(lead) <= cols // 3 else len(lead) - len(lead.lstrip()))
+    rows, cur = [], ''
+    for tok in _tokens(line):
+        if not cur.strip() or _width(cur) + _width(tok) <= cols:
+            cur += tok
+            continue
+        if tok.isspace():
+            rows.append(cur.rstrip())
+            cur = indent
+            continue
+        k = len(cur)  # break before cur[k:]; move back so no line starts with ），。 or ends with （
+        if tok[0] in NO_LINE_START:
+            while k and cur[k - 1] in NO_LINE_START:
+                k -= 1
+            if k and _width(cur[k - 1]) == 2:
+                k -= 1
+        while k and cur[k - 1] in NO_LINE_END:
+            k -= 1
+        if not cur[:k].strip():
+            k = len(cur)
+        rows.append(cur[:k].rstrip())
+        cur = indent + cur[k:] + tok
+    if cur.strip():
+        rows.append(cur.rstrip())
+    return rows
+
+
+def fit(text: str, stream) -> str:
+    """Wrap a report for the terminal it is shown in; text going to a file or a log is left as it is."""
+    try:
+        if not stream.isatty():
+            return text
+        cols = os.get_terminal_size(stream.fileno()).columns - 1  # a full-width line makes some terminals add a blank one
+    except (AttributeError, OSError, ValueError):
+        return text
+    if cols < 40:
+        return text
+    return '\n'.join(row for line in text.split('\n') for row in wrap_line(line, cols))
 
 
 def save(repo: str, items: list) -> None:

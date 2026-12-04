@@ -256,7 +256,7 @@ def _finish(findings, mode, vis, key, l) -> int:
         out.append(report.render(items, header, footer, l))
     if notes:
         out.append(report.render_notes(notes, l))
-    sys.stderr.write('\n'.join(out))
+    sys.stderr.write(report.fit('\n'.join(out), sys.stderr))
     return 1 if block else 0
 
 
@@ -349,12 +349,13 @@ def cmd_check(args) -> int:
         print(json.dumps(items, ensure_ascii=False, indent=1))
         return 1 if items else 0
     if items:
-        print(report.render(items, t('check_found', l, n=len(items)), [t('foot_allow_any', l)], l, limit=10_000))
+        print(report.fit(report.render(items, t('check_found', l, n=len(items)), [t('foot_allow_any', l)], l, limit=10_000),
+                         sys.stdout))
     else:
         print(t('check_clean', l, what=what))
     if notes:
         print()
-        print(report.render_notes(notes, l), end='')
+        print(report.fit(report.render_notes(notes, l), sys.stdout), end='')
     return 1 if items else 0
 
 
@@ -383,7 +384,7 @@ def cmd_allow(args) -> int:
     if not chosen:
         return 1
     for item in chosen:
-        print('\n'.join(report.brief(item, l)))
+        print(report.fit('\n'.join(report.brief(item, l)), sys.stdout))
     if input(tx('allow_confirm', l, n=len(chosen))).strip().lower() not in ('y', 'yes', '是'):
         print(tx('allow_cancel', l))
         return 1

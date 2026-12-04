@@ -42,11 +42,15 @@ def _range() -> list:
     if before != ZERO and _exists(before):  # after a force push the old commit may be gone
         return [f'{before}..{after}']
     default = data.get('repository', {}).get('default_branch')
-    if default:
-        mb = _git('merge-base', f'origin/{default}', after)
-        if mb and mb != after:
-            return [f'{mb}..{after}']
-    return [after]
+    ref = data.get('ref') or os.environ.get('GITHUB_REF', '')
+    if default and ref != f'refs/heads/{default}':  # a new branch or tag
+        commit = _git('rev-parse', f'{after}^{{commit}}') or after
+        mb = _git('merge-base', f'origin/{default}', commit)
+        if mb == commit:
+            return []  # it points at commits already on the default branch, which were checked when pushed
+        if mb:
+            return [f'{mb}..{commit}']
+    return [after]  # the first push of the default branch, or its old commit is gone: check everything
 
 
 def run(l: str) -> int:
@@ -58,6 +62,9 @@ def run(l: str) -> int:
             f.write(rules)
     scanner = Scanner(repo='ci', fingerprints=[])
     rng = _range()
+    if not rng:
+        print(t('ci_nothing', l))
+        return 0
     findings = []
     for c in gitscan.commits(rng):
         findings += scanner.scan_change(c, gitscan.blob, gitscan.size)

@@ -19,6 +19,8 @@ MESSAGES = {
              'open-pushscan: {n} thing(s) may not belong in public (this repo is private, so nothing was stopped)'),
     'check_found': ('open-pushscan 找到 {n} 項可能不該公開的東西', 'open-pushscan found {n} thing(s) that may not belong in public'),
     'check_clean': ('open-pushscan 檢查完了，沒有發現問題（看了 {what}）', 'open-pushscan found nothing (checked {what})'),
+    'ci_nothing': ('open-pushscan：沒有新的 commit 要檢查（這次推送的 commit 之前已經檢查過）',
+                   'open-pushscan: no new commits to check (the commits pushed had already been checked)'),
     'ci_found': ('open-pushscan 找到 {n} 項不該公開的東西', 'open-pushscan found {n} thing(s) that should not be public'),
     # labels
     'why': ('為什麼', 'Why'),

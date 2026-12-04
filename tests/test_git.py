@@ -161,6 +161,22 @@ class Flows(unittest.TestCase):
         r = self.sb.ops('ci', cwd=repo, env={'GITHUB_EVENT_NAME': 'push', 'GITHUB_EVENT_PATH': event})
         self.assertEqual(r.returncode, 0, r.stdout.decode() + r.stderr.decode())
 
+    def test_ci_new_tag_on_checked_commits(self):
+        repo = self.private_repo()  # old history with a leak, already on the default branch
+        self.write(repo, 'app.py', LEAKY)
+        self.assertEqual(self.commit(repo, public=False).returncode, 0)
+        self.assertEqual(self.sb.git('push', '-q', 'origin', 'main', cwd=repo).returncode, 0)
+        self.sb.git('fetch', '-q', 'origin', cwd=repo)
+        self.sb.git('tag', 'v1', cwd=repo)
+        head = self.sb.git('rev-parse', 'HEAD', cwd=repo).stdout.decode().strip()
+        event = os.path.join(self.sb.root, 'event.json')
+        with open(event, 'w') as f:
+            f.write('{"before": "%s", "after": "%s", "ref": "refs/tags/v1", "repository": {"default_branch": "main"}}'
+                    % ('0' * 40, head))
+        r = self.sb.ops('ci', cwd=repo, env={'GITHUB_EVENT_NAME': 'push', 'GITHUB_EVENT_PATH': event})
+        self.assertEqual(r.returncode, 0, r.stdout.decode())
+        self.assertIn('no new commits', r.stdout.decode())
+
     def test_uninstall(self):
         r = self.sb.ops('uninstall')
         self.assertEqual(r.returncode, 0)

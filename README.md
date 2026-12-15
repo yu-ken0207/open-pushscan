@@ -8,7 +8,7 @@ tells you how to fix it.
 
 It finds your computer's names and network addresses by itself, so there is nothing to set up.
 
-![open-pushscan stops a commit and says why and how to fix each item; after the fix, the commit goes through](https://raw.githubusercontent.com/yu-ken0207/open-pushscan/main/docs/demo.gif)
+![A live payment key is about to be committed; open-pushscan stops the commit and says how to fix it; after the fix, the commit and push go through](https://raw.githubusercontent.com/yu-ken0207/open-pushscan/main/docs/demo.gif)
 
 ## Get started
 

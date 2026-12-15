@@ -6,7 +6,7 @@ open-pushscan 會在你 commit 和推送前，找出不該公開的東西：你�
 
 你電腦的名稱和網路位址，它會自己找出來，不用另外設定。
 
-![open-pushscan 擋下 commit，每一項都說明為什麼、怎麼改；改好後 commit 就過了](docs/demo.zh-TW.gif)
+![差點把付款金鑰 commit 進去，open-pushscan 擋下來並說明怎麼改；改好後 commit 和推送都順利完成](docs/demo.zh-TW.gif)
 
 ## 開始使用
 

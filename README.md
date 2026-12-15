@@ -120,6 +120,10 @@ folder is.
 commit_language = en
 ```
 
+**Short commit subjects.** Add `commit_subject_max = 72` to `config.ini` as well, and a subject line (the first line
+of a commit message) longer than 72 characters is stopped; put the details in the body after a blank line. Off by
+default.
+
 **Team rules.** Put one name per line in a `.txt` file in a private GitHub repository and give your team read access. Each
 person runs `open-pushscan setup --team <address>`; the rules update once a day.
 
@@ -162,7 +166,7 @@ while `setup`'s hooks folder is in use):
 ```yaml
 repos:
   - repo: https://github.com/yu-ken0207/open-pushscan
-    rev: v0.4.0
+    rev: v0.5.0
     hooks:
       - id: open-pushscan
       - id: open-pushscan-commit-msg

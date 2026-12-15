@@ -134,6 +134,20 @@ class Flows(unittest.TestCase):
             self.assertEqual(code, 1, out)
         self.assertNotIn('jane/notes', self.sb.ops('mark', '--list').stdout.decode())
 
+    def test_settings_line_without_heading(self):
+        repo = self.sb.repo()
+        with open(os.path.join(self.sb.env['OPEN_PUSHSCAN_HOME'], 'config.ini'), 'a') as f:
+            f.write('commit_subject_max = 20\n')
+        self.write(repo, 'a.txt', 'hi\n')
+        r = self.commit(repo, msg='A subject line well past twenty characters')
+        self.assertNotEqual(r.returncode, 0, r.stderr.decode())
+        self.assertIn('subject line is too long', r.stderr.decode())
+        with open(os.path.join(self.sb.env['OPEN_PUSHSCAN_HOME'], 'config.ini'), 'w') as f:
+            f.write('[open-pushscan\nbroken = = =\n')
+        r = self.commit(repo, msg='A subject line well past twenty characters')
+        self.assertEqual(r.returncode, 0, r.stderr.decode())  # unreadable settings: defaults, still checked
+        self.assertNotIn('failed', r.stderr.decode())
+
     def test_visibility_variable_cannot_make_it_private(self):
         repo = self.sb.repo(remote=None)
         self.write(repo, 'app.py', LEAKY)

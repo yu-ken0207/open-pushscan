@@ -63,6 +63,10 @@ class Scanner:
         self.ai = (config.get('ai_checks') != 'off') if ai is None else ai
         self.message_language = config.get('commit_language').strip().lower()
         try:
+            self.subject_max = int(config.get('commit_subject_max').strip() or 0)
+        except ValueError:
+            self.subject_max = 0
+        try:
             self.large = float(large_mb if large_mb is not None else config.get('large_file_mb')) * 1_000_000
         except ValueError:
             self.large = 50_000_000
@@ -156,6 +160,11 @@ class Scanner:
                     if not self._allowed('message-language', shown, line):
                         out.append(Finding('message-language', shown, '', i, commit, 'message'))
                     break  # one item per message is enough
+        subject = next((line.strip() for line in lines if line.strip()), '')
+        if self.subject_max > 0 and len(subject) > self.subject_max and not INLINE_ALLOW.search(subject):
+            shown = f'{len(subject)}/{self.subject_max}: ' + (subject[:60] + '…' if len(subject) > 60 else subject)
+            if not self._allowed('subject-length', subject, subject):
+                out.append(Finding('subject-length', shown, '', 1, commit, 'message'))
         return out
 
     # ------------------------------------------------------------ a commit or the working changes

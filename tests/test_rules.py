@@ -151,6 +151,19 @@ class MessageLanguage(unittest.TestCase):
         self.assertEqual(s.scan_message('Fix the timeout (closes #12)', 'abc'), [])
 
 
+class SubjectLength(unittest.TestCase):
+    def test_off_by_default(self):
+        self.assertEqual(make_scanner().scan_message('x' * 300, 'abc'), [])
+
+    def test_limit(self):
+        s = make_scanner()
+        s.subject_max = 72
+        found = s.scan_message('Sentry: ' + 'and then more ' * 10 + '\n\nA body line can be as long as it needs ' * 3, 'abc')
+        self.assertEqual([f.rule for f in found], ['subject-length'])
+        self.assertTrue(found[0].text.startswith('147/72: '))
+        self.assertEqual(s.scan_message('Keep .env files out of the repo\n\n' + 'body ' * 40, 'abc'), [])
+
+
 class Identity(unittest.TestCase):
     def test_author_name_and_email(self):
         s = make_scanner()

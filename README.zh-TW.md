@@ -102,6 +102,8 @@ open-pushscan 擋下了這次推送（目的地是公開的 repo）
 commit_language = en
 ```
 
+**commit 標題不要太長。** 同樣在 `config.ini` 加上 `commit_subject_max = 72`，標題（commit 訊息的第一行）超過 72 個字元就會擋下來，細節請寫在空一行之後的內文。預設是關的。
+
 **團隊規則。** 在一個私人 GitHub repo 裡放 `.txt` 檔，一行一個名稱，再開讀取權限給團隊成員。每個人跑一次 `open-pushscan setup --team <網址>`，之後每天自動更新。
 
 ```
@@ -137,7 +139,7 @@ jobs:
 ```yaml
 repos:
   - repo: https://github.com/yu-ken0207/open-pushscan
-    rev: v0.4.0
+    rev: v0.5.0
     hooks:
       - id: open-pushscan
       - id: open-pushscan-commit-msg

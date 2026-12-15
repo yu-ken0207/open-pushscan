@@ -158,6 +158,11 @@ RULES = {r.id: r for r in [
        '拿掉那一行；工具會自動加上這類註記的話，在它的設定裡關掉',
        'Remove the line; if a tool adds it automatically, switch that off in its settings'),
     # ---- writing rules you turned on in config.ini ----
+    _r('subject-length', 'commit', 'commit 標題太長', 'Commit subject line is too long',
+       '你設定了 commit 標題的長度上限（config.ini 的 commit_subject_max）；標題太長，在 GitHub 的列表裡會被截斷，別人很難一眼看懂',
+       'You set a limit for commit subject lines (commit_subject_max in config.ini); long subjects are cut off in GitHub\'s lists and hard to take in',
+       '標題只寫一件事、控制在上限內，細節寫在空一行之後的內文：最後一個 commit 用 git commit --amend，更早的還沒推的 commit 用 git rebase -i 再選 reword',
+       'Say one thing within the limit and put the details in the body after a blank line: git commit --amend for the last commit, git rebase -i and "reword" for earlier unpushed ones'),
     _r('message-language', 'commit', 'commit 訊息不是英文', 'Commit message is not in English',
        '你設定了 commit 訊息一律用英文（config.ini 的 commit_language = en）',
        'You set commit messages to be in English (commit_language = en in config.ini)',

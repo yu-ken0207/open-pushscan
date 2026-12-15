@@ -2,7 +2,8 @@
 
 Folder (Linux/macOS ~/.config/open-pushscan, Windows %APPDATA%\\open-pushscan):
   config.ini         language, team rules address, large file size, AI checks on/off, private hosts,
-                     commit_language (en: commit messages must be in English; off by default)
+                     commit_language (en: commit messages must be in English; off by default),
+                     commit_subject_max (longest commit subject line allowed, e.g. 72; off by default)
   fingerprints.txt   names and addresses that identify you (found by setup; you can add or remove lines)
   rules.txt          your own rules: a word per line, "re:" + regular expression, or "name<TAB>regular expression"
   allow.txt          regular expressions that are always fine
@@ -47,13 +48,26 @@ def ensure() -> None:
 # ---------------------------------------------------------------- config.ini
 
 DEFAULTS = {'language': 'auto', 'team_url': '', 'large_file_mb': '50', 'ai_checks': 'on', 'private_hosts': '',
-            'commit_language': ''}
+            'commit_language': '', 'commit_subject_max': ''}
 
 
 def load() -> configparser.ConfigParser:
+    """Settings with their defaults. A file without the [open-pushscan] heading still counts (people often add just
+    the one line), and a file that cannot be read leaves the defaults, so the checks never stop because of it."""
     cp = configparser.ConfigParser()
     cp['open-pushscan'] = dict(DEFAULTS)
-    cp.read(path('config.ini'), encoding='utf-8')
+    try:
+        with open(path('config.ini'), encoding='utf-8-sig') as f:
+            text = f.read()
+    except OSError:
+        return cp
+    if not re.search(r'^\s*\[', text, re.M):
+        text = '[open-pushscan]\n' + text
+    try:
+        cp.read_string(text)
+    except configparser.Error:
+        cp = configparser.ConfigParser()
+        cp['open-pushscan'] = dict(DEFAULTS)
     return cp
 
 

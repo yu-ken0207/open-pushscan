@@ -11,15 +11,16 @@ from dataclasses import dataclass, asdict
 
 from . import config, media
 from . import fingerprints as fpmod
-from .rules import (AI_CONTENT, AI_FILES, AI_MESSAGE, BUILTIN_ALLOW, DEPENDENCY_FILES, EXAMPLE_FILES, LEGAL_FILES, MEDIA_EXT,
-                    ROLE_EMAIL, SENSITIVE_FILES, SKIP_PATHS, TEXT_RULES)
+from .rules import (AI_CONTENT, AI_FILES, AI_MESSAGE, AI_STAMP, BUILTIN_ALLOW, DEPENDENCY_FILES, EXAMPLE_FILES, LEGAL_FILES,
+                    MEDIA_EXT, NOT_ENGLISH, ROLE_EMAIL, SENSITIVE_FILES, SKIP_PATHS, TEXT_RULES)
 
 INLINE_ALLOW = re.compile(r'(?i)open-pushscan\s*:\s*allow')
-AI_AUTHOR = re.compile(r'(?i)\b(?:claude|anthropic|codex|copilot|chatgpt|cursor|gemini|aider)\b')
+AI_AUTHOR = re.compile(r'(?i)\b(?:claude|anthropic|codex|copilot|chatgpt|cursor|gemini|aider)\b'
+                       r'|cursoragent|devin-ai-integration|google-labs-jules|openhands-agent|sweep-ai')
 SECRET_RULES = {'private-key', 'api-key', 'password', 'url-credentials', 'webhook', 'high-entropy', 'gitleaks'}
 # When matches overlap, the lower tier wins; inside a tier the longer match wins.
 TIER = {'private-key': 0, 'api-key': 0, 'webhook': 0, 'fingerprint': 1, 'team': 1, 'personal': 1, 'local-path': 1,
-        'password': 2, 'url-credentials': 2, 'high-entropy': 2, 'ai-note': 4, 'ai-signature': 4}
+        'password': 2, 'url-credentials': 2, 'high-entropy': 2, 'ai-note': 4, 'ai-signature': 4, 'ai-generated': 4}
 ORDER = {'content': 0, 'filename': 1, 'file': 1, 'metadata': 2, 'message': 3, 'author': 4, 'committer': 4, 'tag': 5}
 
 
@@ -60,6 +61,7 @@ class Scanner:
         self.skip = config.skip_patterns()
         self.allowed = {(a.get('rule'), a.get('text')) for a in config.allowed() if a.get('repo') in (repo, '*')}
         self.ai = (config.get('ai_checks') != 'off') if ai is None else ai
+        self.message_language = config.get('commit_language').strip().lower()
         try:
             self.large = float(large_mb if large_mb is not None else config.get('large_file_mb')) * 1_000_000
         except ValueError:
@@ -112,9 +114,12 @@ class Scanner:
                 s, e = (m.start(grp), m.end(grp)) if grp else (m.start(), m.end())
                 cands.append((TIER.get(rid, 3), s, e, rid, m.group(0), ''))
         if self.ai and ai_kind:
-            for rx in (AI_CONTENT if ai_kind == 'content' else AI_MESSAGE):
-                for m in rx.finditer(text):
-                    cands.append((TIER['ai-note'], m.start(), m.end(), 'ai-note' if ai_kind == 'content' else 'ai-signature', m.group(0), ''))
+            groups = ([(AI_CONTENT, 'ai-note'), (AI_STAMP, 'ai-generated')] if ai_kind == 'content' else
+                      [(AI_MESSAGE, 'ai-signature'), (AI_CONTENT, 'ai-note')])
+            for rxs, rule in groups:
+                for rx in rxs:
+                    for m in rx.finditer(text):
+                        cands.append((TIER[rule], m.start(), m.end(), rule, m.group(0), ''))
         out, kept = [], []
         for pri, s, e, rule, shown, detail in sorted(cands, key=lambda c: (c[0], -(c[2] - c[1]), c[1])):
             if any(s < ke and ks < e for ks, ke in kept):
@@ -141,8 +146,16 @@ class Scanner:
 
     def scan_message(self, message: str, commit: str) -> list:
         out = []
-        for i, line in enumerate(message.splitlines(), 1):
+        lines = message.splitlines()
+        for i, line in enumerate(lines, 1):
             out += self.scan_text(line, 'message', '', i, commit, ai_kind='message')
+        if self.message_language == 'en':
+            for i, line in enumerate(lines, 1):
+                if NOT_ENGLISH.search(line) and not INLINE_ALLOW.search(line):
+                    shown = line.strip()[:120]
+                    if not self._allowed('message-language', shown, line):
+                        out.append(Finding('message-language', shown, '', i, commit, 'message'))
+                    break  # one item per message is enough
         return out
 
     # ------------------------------------------------------------ a commit or the working changes

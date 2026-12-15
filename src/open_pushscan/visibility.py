@@ -82,6 +82,37 @@ def check(url: str) -> str:
     return answer
 
 
-def blocks(answer: str) -> bool:
-    """Public and unknown destinations are blocked; private ones only get a reminder."""
-    return answer != PRIVATE
+def repo_id(url: str) -> str:
+    """A short, stable name for where a repository is pushed: github.com/owner/name. owner/name means GitHub."""
+    url = url.strip()
+    if re.fullmatch(r'[\w.-]+/[\w.-]+', url):
+        url = 'https://github.com/' + url
+    gh = github_repo(url)
+    if gh:
+        return f'github.com/{gh[0]}/{gh[1]}'.lower()
+    m = re.match(r'^(?:[\w+.-]+://)?(?:[^@/]+@)?([^/:]+)[:/]+(.+?)(?:\.git)?/*$', url)
+    return f'{m.group(1)}/{m.group(2)}'.lower() if m else url.lower()
+
+
+# Why a private destination is or is not held to the public standard.
+LOCAL, MARKED, LATER = 'local', 'marked', 'later'
+
+
+def private_kind(url: str) -> str:
+    """local: a folder on this computer or a host listed in private_hosts, never published.
+    marked: marked with `open-pushscan mark private-only`. later: any other private repository, which may be made
+    public one day, so it is checked like a public one."""
+    if not url or os.path.isdir(url) or url.startswith('file://'):
+        return LOCAL
+    private_hosts = [h.strip().lower() for h in config.get('private_hosts').split(',') if h.strip()]
+    if _host(url) in private_hosts:
+        return LOCAL
+    if repo_id(url) in config.private_only():
+        return MARKED
+    return LATER
+
+
+def blocks(answer: str, url: str = '') -> bool:
+    """Public and unknown destinations are blocked, and so are private repositories that may be made public later.
+    Only folders on this computer, private_hosts and repositories marked private-only get a reminder instead."""
+    return answer != PRIVATE or private_kind(url) == LATER

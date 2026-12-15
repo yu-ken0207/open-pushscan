@@ -2,7 +2,7 @@
 
 `setup` gives each assistant on this computer:
   - a hook that runs before every shell command and file edit, and says no to the shortcuts around the checks:
-    --no-verify, changing core.hooksPath, editing the settings folder, `open-pushscan allow` and `uninstall`;
+    --no-verify, changing core.hooksPath, editing the settings folder, `open-pushscan allow`, `mark` and `uninstall`;
   - for Codex, rules that forbid the same commands (they work even before the hook is trusted);
   - a short note in the assistant's instructions (CLAUDE.md, AGENTS.md) on what to do when a commit is stopped.
 
@@ -36,10 +36,11 @@ REASONS = {
     'env': ('git commit、push 時不能改 HOME、GIT_CONFIG_*、OPEN_PUSHSCAN_HOME 這類環境變數，改了檢查會讀不到設定。',
             'Changing HOME, GIT_CONFIG_*, OPEN_PUSHSCAN_HOME or similar for git commit or push is not allowed: '
             'the checks would not find their settings.'),
-    'allow': ('放行（open-pushscan allow）和移除（open-pushscan uninstall）只能由使用者自己在終端機執行。'
+    'allow': ('放行（open-pushscan allow）、標記（open-pushscan mark）和移除（open-pushscan uninstall）只能由使用者自己在終端機執行。'
               '覺得是誤判，就停下來把報告給使用者看，由使用者決定。',
-              'Allowing (open-pushscan allow) and removing (open-pushscan uninstall) can only be done by the user, '
-              'in their own terminal. If you think something is a false alarm, stop and show the report to the user.'),
+              'Allowing (open-pushscan allow), marking (open-pushscan mark) and removing (open-pushscan uninstall) can only '
+              'be done by the user, in their own terminal. If you think something is a false alarm, stop and show the '
+              'report to the user.'),
     'settings': ('不能改 open-pushscan 的設定資料夾（指紋、規則、放行清單都在裡面），只能在 fingerprints.txt、rules.txt '
                  '加新的一行。只是要看內容，用 cat 或讀檔工具；其他修改請使用者自己做。',
                  "open-pushscan's settings folder (fingerprints, rules, allowed items) cannot be changed, except adding "
@@ -60,7 +61,7 @@ NOTE = (
     '這台電腦裝了 open-pushscan。git commit 和 push 時，它會檢查有沒有洩漏個人資料、電腦名稱、內部網路、密碼金鑰和 AI 工具痕跡。\n\n'
     '- 被擋下時，照報告每一項的「怎麼改」修改，再 commit 或 push 一次。\n'
     '- 不要繞過或關掉檢查：不加 --no-verify、不改 core.hooksPath、不改 open-pushscan 的設定資料夾，'
-    '也不要執行 open-pushscan allow 或 uninstall。\n'
+    '也不要執行 open-pushscan allow、mark 或 uninstall。\n'
     '- 不要用「open-pushscan: allow」註記讓某一行略過檢查。\n'
     '- 覺得是誤判時，停下來把報告給使用者看，由使用者決定要不要放行。\n'
     '- commit 前想先檢查：{cmd} check',
@@ -69,7 +70,7 @@ NOTE = (
     'internal network details, passwords and keys, and AI tool traces.\n\n'
     '- When it stops a commit or push, fix each item as its "Fix" line says, then commit or push again.\n'
     '- Do not skip or switch off the checks: no --no-verify, no changes to core.hooksPath or to the open-pushscan '
-    'settings folder, and do not run open-pushscan allow or uninstall.\n'
+    'settings folder, and do not run open-pushscan allow, mark or uninstall.\n'
     '- Do not add an "open-pushscan: allow" note to make a line skip the checks.\n'
     '- If you think something is a false alarm, stop and show the report to the user; the user decides.\n'
     '- To check before committing: {cmd} check',
@@ -80,8 +81,8 @@ CODEX_RULES = '''# open-pushscan: made by `open-pushscan setup`; run it again to
 prefix_rule(pattern = ["git", ["commit", "push", "merge"], "--no-verify"], decision = "forbidden", justification = {why})
 prefix_rule(pattern = ["git", "commit", "-n"], decision = "forbidden", justification = {why})
 prefix_rule(pattern = ["git", "config", "--global", "--unset", "core.hooksPath"], decision = "forbidden", justification = {why})
-prefix_rule(pattern = ["open-pushscan", ["allow", "uninstall"]], decision = "forbidden", justification = {why})
-prefix_rule(pattern = [["python", "python3", "py"], "-m", "open_pushscan", ["allow", "uninstall"]], decision = "forbidden", justification = {why})
+prefix_rule(pattern = ["open-pushscan", ["allow", "uninstall", "mark"]], decision = "forbidden", justification = {why})
+prefix_rule(pattern = [["python", "python3", "py"], "-m", "open_pushscan", ["allow", "uninstall", "mark"]], decision = "forbidden", justification = {why})
 '''
 
 
@@ -554,7 +555,10 @@ def _git(rest: list, env: set) -> str:
 
 
 def _ops(rest: list) -> str:
-    sub = next((a for a in rest if not a.startswith('-')), '')
+    words = [a for a in rest if not a.startswith('-')]
+    sub = words[0] if words else ''
+    if sub == 'mark':
+        return 'allow' if len(words) > 1 else ''  # `mark --list` only looks
     return 'allow' if sub in ('allow', 'uninstall') else ''
 
 
@@ -564,7 +568,7 @@ def _python(rest: list) -> str:
             return _ops(rest[j + 2:]) if rest[j + 1] in ('open_pushscan', 'open_pushscan.cli') else ''
         if a == '-c' and j + 1 < len(rest):
             code = rest[j + 1]
-            if 'open_pushscan' in code and re.search(r'\b(add_allowed|set_value|write_fingerprints|uninstall)\b', code):
+            if 'open_pushscan' in code and re.search(r'\b(add_allowed|set_value|write_fingerprints|set_private_only|uninstall)\b', code):
                 return 'settings'
             return ''
         if not a.startswith('-'):
@@ -622,7 +626,7 @@ def _places() -> list:
     end = r'(?![\w-])'
     settings = [lit(config.config_dir()) + end, r'(?:\.config|appdata/roaming|appdata%?|xdg_config_home\}?)/+open-pushscan' + end,
                 r'\$\{?open_pushscan_home\b',
-                r'open-pushscan/+(?:allowed\.json|allow\.txt|skip\.txt|fingerprints\.txt|rules\.txt|config\.ini|hooks|team|state)' + end]
+                r'open-pushscan/+(?:allowed\.json|allow\.txt|skip\.txt|fingerprints\.txt|rules\.txt|private-only\.txt|config\.ini|hooks|team|state)' + end]
     claude = [home + r'/+\.claude', lit(claude_dir()), r'\$\{?claude_config_dir\}?']
     codex = [home + r'/+\.codex', lit(codex_dir()), r'\$\{?codex_home\}?']
     agent = (r'(?:' + '|'.join(claude) + r')/+settings\.json|(?:' + '|'.join(codex)

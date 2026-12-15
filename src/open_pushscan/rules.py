@@ -152,6 +152,17 @@ RULES = {r.id: r for r in [
        '把作者寫成「使用者」（例如「使用者決定」「the user picked」），一看就知道是 AI 工具幫忙寫的紀錄',  # open-pushscan: allow
        'The author is called "the user" ("the user picked…"), which reads like an AI assistant\'s log',  # open-pushscan: allow
        '直接寫內容，不寫是誰決定的', 'Just state the content, not who decided it'),
+    _r('ai-generated', 'ai', '註明是 AI 產生的', 'Says an AI tool wrote it',
+       '檔案裡寫著這段是 AI 工具產生或寫的，看的人會覺得這個專案不是你自己寫的',
+       'The file says an AI tool generated or wrote this, so readers take the project as not your own work',
+       '拿掉那一行；工具會自動加上這類註記的話，在它的設定裡關掉',
+       'Remove the line; if a tool adds it automatically, switch that off in its settings'),
+    # ---- writing rules you turned on in config.ini ----
+    _r('message-language', 'commit', 'commit 訊息不是英文', 'Commit message is not in English',
+       '你設定了 commit 訊息一律用英文（config.ini 的 commit_language = en）',
+       'You set commit messages to be in English (commit_language = en in config.ini)',
+       '用英文重寫：最後一個 commit 用 git commit --amend，更早的還沒推的 commit 用 git rebase -i 再選 reword',
+       'Rewrite it in English: git commit --amend for the last commit, git rebase -i and "reword" for earlier unpushed ones'),
 ]}
 
 
@@ -272,6 +283,22 @@ AI_CONTENT = [
     re.compile(r'(?i)\b(?:decided|chosen|picked|approved) by the user\b'),
     re.compile(r'(?i)\bthe user (?:picked|chose|decided|approved)\b(?! not\b| to\b)'),
     re.compile(r"(?i)\buser'?s (?:decision|call)\b"),
+    # notes that read like an assistant reporting back: "asked me to", "as requested"
+    re.compile(r'使用者(?:要我|叫我|請我|跟我說)'),
+    re.compile(r'(?:應|照|依|依照|按照)使用者(?:的)?(?:要求|指示)'),
+    re.compile(r'(?:照|依|依照|按照)你(?:的)?(?:要求|指示)'),
+    re.compile(r'(?i)\bthe user (?:asked|told) me\b'),
+    re.compile(r'(?i)\bas (?:the user|you) (?:asked|requested)\b'),
+    re.compile(r"(?i)\bper (?:the )?user'?s (?:request|instructions?)\b"),
+    re.compile(r'(?i)\byou asked me to\b'),
 ]
+# A file that says an AI tool wrote it. A plain mention of a tool (install guides, comparisons) is fine.
+AI_STAMP = [
+    re.compile(r'(?i)\b(?:generated|written|created|authored|made) (?:with|by|using) \[?(?:claude(?: code)?|chatgpt|gpt-[\d.o]+'
+               r'|copilot|cursor|gemini|codex|aider|windsurf)\b'),
+    re.compile(r'(?:由|用|使用|透過)\s*(?:Claude(?: Code)?|ChatGPT|Copilot|Cursor|Gemini|Codex)\s*(?:產生|生成|撰寫|寫成|寫的)'),
+]
+# Characters that are not English: Chinese, Japanese, Korean and full-width signs. Used when commit_language = en.
+NOT_ENGLISH = re.compile('[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\uff01-\uff60\u3000-\u303f]')
 
 MEDIA_EXT = re.compile(r'(?i)\.(?:jpe?g|png|webp|tiff?|heic|heif|avif|pdf|docx|docm|xlsx|xlsm|pptx|pptm|odt|ods|odp)$')

@@ -85,6 +85,55 @@ class Flows(unittest.TestCase):
         self.assertEqual(r.returncode, 0)
         self.assertIn('nothing was stopped', r.stderr.decode())
 
+    def github_private(self, name='jane/notes'):
+        """A repository on GitHub that GitHub says is private (the answer is put in the cache, so no network)."""
+        import json
+        import time
+        os.makedirs(os.path.join(self.sb.env['OPEN_PUSHSCAN_HOME'], 'state'), exist_ok=True)
+        with open(os.path.join(self.sb.env['OPEN_PUSHSCAN_HOME'], 'state', 'visibility.json'), 'w') as f:
+            json.dump({name: ['private', time.time()]}, f)
+        return self.sb.repo(remote=f'git@github.com:{name}.git')
+
+    def test_private_github_repo_is_checked_like_public(self):
+        repo = self.github_private()
+        self.write(repo, 'app.py', LEAKY)
+        r = self.commit(repo, public=False)
+        out = r.stderr.decode()
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn('may be made public later', out)
+        self.assertIn('mark private-only', out)
+
+    @unittest.skipIf(os.name == 'nt', 'needs a POSIX terminal')
+    def test_marked_private_only_only_reminds(self):
+        repo = self.github_private()
+        self.write(repo, 'app.py', LEAKY)
+        code, out = self.sb.ops_tty('mark', 'private-only', cwd=repo, answer='n')
+        self.assertEqual(code, 1, out)
+        self.assertNotEqual(self.commit(repo, public=False).returncode, 0)
+        code, out = self.sb.ops_tty('mark', 'private-only', cwd=repo, answer='y')
+        self.assertEqual(code, 0, out)
+        self.assertIn('github.com/jane/notes', out)
+        r = self.commit(repo, public=False)
+        self.assertEqual(r.returncode, 0, r.stderr.decode())
+        self.assertIn('nothing was stopped', r.stderr.decode())
+        self.assertIn('github.com/jane/notes', self.sb.ops('mark', '--list').stdout.decode())
+        self.assertIn('private-only', self.sb.ops('status', cwd=repo).stdout.decode())
+        code, out = self.sb.ops_tty('mark', 'normal', 'jane/notes', answer='y')  # by name, from anywhere
+        self.assertEqual(code, 0, out)
+        self.write(repo, 'more.py', LEAKY)
+        self.assertNotEqual(self.commit(repo, public=False).returncode, 0)
+
+    def test_mark_needs_a_person(self):
+        repo = self.github_private()
+        r = self.sb.ops('mark', 'private-only', cwd=repo)  # no terminal, as when an AI assistant runs it
+        self.assertEqual(r.returncode, 1)
+        self.assertIn('in your own terminal', r.stdout.decode())
+        if os.name != 'nt':
+            self.sb.env['CLAUDECODE'] = '1'
+            code, out = self.sb.ops_tty('mark', 'private-only', cwd=repo, answer='y')
+            self.assertEqual(code, 1, out)
+        self.assertNotIn('jane/notes', self.sb.ops('mark', '--list').stdout.decode())
+
     def test_visibility_variable_cannot_make_it_private(self):
         repo = self.sb.repo(remote=None)
         self.write(repo, 'app.py', LEAKY)

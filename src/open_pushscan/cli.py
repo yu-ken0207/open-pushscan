@@ -1,4 +1,4 @@
-"""Command line: setup, check, publish-check, allow, status, uninstall (and the hook and ci entry points)."""
+"""Command line: setup, check, publish-check, allow, mark, status, uninstall (and the hook and ci entry points)."""
 from __future__ import annotations
 
 import argparse
@@ -89,6 +89,22 @@ TEXT = {
     'status_find': ('自己設了 hooks 資料夾、所以沒有被檢查的 repo：', 'Repositories with their own hooks folder (not checked):'),
     'status_find_none': ('沒有找到自己設 hooks 資料夾的 repo', 'No repositories with their own hooks folder were found'),
     'vis_public': ('公開', 'public'), 'vis_private': ('私人', 'private'), 'vis_unknown': ('查不到，當作公開', 'unknown, treated as public'),
+    'kind_later': ('，之後可能公開，照公開的標準檢查', '; it may be made public later, so it is checked like a public one'),
+    'kind_marked': ('，標成永遠不公開，只提醒不擋', '; marked private-only, so findings are only reminders'),
+    'kind_local': ('，不會公開，只提醒不擋', '; never published, so findings are only reminders'),
+    'status_marked': ('標成永遠不公開的 repo：{n} 個（{cmd} mark --list 看清單）', 'Repositories marked private-only: {n} ({cmd} mark --list to see them)'),
+    'mark_person': ('標記要由你自己在終端機執行（AI 助手不能代為標記）：{cmd} mark {what}',
+                    'Marking must be done by you, in your own terminal (an AI assistant cannot do it): {cmd} mark {what}'),
+    'mark_which': ('要標哪個 repo？在 repo 資料夾裡執行，或在後面加上 owner/name（可以一次加好幾個）',
+                   'Which repository? Run it inside one, or add owner/name (several are fine)'),
+    'mark_private_ask': ('以下 repo 會標成永遠不公開：commit 和 push 只提醒、不擋。之後要公開，記得先跑 {cmd} mark normal',
+                         'These will be marked private-only: commits and pushes are only reminded, never stopped. '
+                         'Before making one public, run {cmd} mark normal'),
+    'mark_normal_ask': ('以下 repo 會改回照公開的標準檢查：', 'These go back to being checked like public repositories:'),
+    'mark_confirm': ('確定？[y/N]：', 'Go ahead? [y/N]: '),
+    'mark_cancel': ('沒有改', 'Nothing changed'),
+    'mark_done': ('好了', 'Done'),
+    'mark_list_none': ('沒有標成永遠不公開的 repo', 'No repositories are marked private-only'),
     'no_remote': ('還沒設定', 'not set'),
     'uninstalled': ('已經移除。設定還留在 {path}，要一起刪掉請加 --purge', 'Removed. Settings are kept in {path}; add --purge to delete them'),
     'purged': ('已經移除，設定也刪掉了', 'Removed, settings deleted too'),
@@ -238,18 +254,20 @@ def _write_action(l) -> int:
 
 # ---------------------------------------------------------------- hooks
 
-def _finish(findings, mode, vis, key, l) -> int:
+def _finish(findings, mode, vis, key, l, url='') -> int:
     """Print a report for a commit or push. Returns the exit code (1 stops git)."""
     findings, notes = report.split(findings)
     items = report.group(findings)
     out, block = [], False
     if items:
         report.save(key, items)
-        block = visibility.blocks(vis)
+        block = visibility.blocks(vis, url)
         if block:
-            unknown = vis == visibility.UNKNOWN
-            header = t(('blocked_push' if mode == 'push' else 'blocked_commit') + ('_unknown' if unknown else ''), l)
+            why = {visibility.UNKNOWN: '_unknown', visibility.PRIVATE: '_later'}.get(vis, '')
+            header = t(('blocked_push' if mode == 'push' else 'blocked_commit') + why, l)
             footer = [t('foot_push' if mode == 'push' else 'foot_commit', l), t('foot_allow', l, n=items[0]['n'])]
+            if vis == visibility.PRIVATE:
+                footer.append(t('foot_mark', l))
         else:
             header = t('warn', l, n=len(items))
             footer = [t('foot_allow_any', l)]
@@ -275,7 +293,7 @@ def cmd_hook(args) -> int:
         vis = visibility.check(url)
         change = gitscan.staged()
         findings = scanner.scan_change(change, gitscan.blob, gitscan.size) + gitleaks(staged=True)
-        return _finish(findings, 'commit', vis, key, l)
+        return _finish(findings, 'commit', vis, key, l, url)
     if name == 'commit-msg':
         if not args.rest:
             return 0
@@ -287,7 +305,7 @@ def cmd_hook(args) -> int:
         text = text.split('# ------------------------ >8 ------------------------')[0]
         message = '\n'.join(x for x in text.splitlines() if not x.startswith('#'))
         vis = visibility.check(url)
-        return _finish(scanner.scan_message(message, ''), 'commit', vis, key, l)
+        return _finish(scanner.scan_message(message, ''), 'commit', vis, key, l, url)
     if name == 'pre-push':
         env = os.environ
         if env.get('PRE_COMMIT_TO_REF'):  # run by the pre-commit framework: what is pushed comes in variables
@@ -311,7 +329,7 @@ def cmd_hook(args) -> int:
             findings += gitleaks(rng)
         for tag in tags:
             findings += scanner.scan_text(tag, 'tag')
-        return _finish(findings, 'push', vis, key, l)
+        return _finish(findings, 'push', vis, key, l, push_url)
     return 0
 
 
@@ -394,6 +412,40 @@ def cmd_allow(args) -> int:
     return 0
 
 
+def cmd_mark(args) -> int:
+    l = lang()
+    if args.list:
+        marked = sorted(config.private_only())
+        print('\n'.join(marked) if marked else tx('mark_list_none', l))
+        return 0
+    if args.kind is None:
+        print(tx('mark_which', l))
+        return 2
+    repos = [visibility.repo_id(r) for r in args.repos]
+    if not repos:
+        try:
+            _top, url, _key = _repo()
+        except gitscan.GitError:
+            url = ''
+        if not url:
+            print(tx('mark_which', l))
+            return 2
+        repos = [visibility.repo_id(url)]
+    if not sys.stdin.isatty() or any(os.environ.get(v) for v in agents.AGENT_ENV):
+        print(tx('mark_person', l, what=' '.join([args.kind] + args.repos)))
+        return 1
+    on = args.kind == 'private-only'
+    print(tx('mark_private_ask' if on else 'mark_normal_ask', l))
+    for r in repos:
+        print('  ' + r)
+    if input(tx('mark_confirm', l)).strip().lower() not in ('y', 'yes', '是'):
+        print(tx('mark_cancel', l))
+        return 1
+    config.set_private_only(repos, on)
+    print(tx('mark_done', l))
+    return 0
+
+
 def cmd_status(args) -> int:
     l = lang()
     if hooks.installed():
@@ -416,6 +468,7 @@ def cmd_status(args) -> int:
     else:
         print(tx('status_team_none', l))
     print(tx('status_rules', l, n=len(config.personal_rules()), a=len(config.allowed())))
+    print(tx('status_marked', l, n=len(config.private_only())))
     protected = agents.status()
     state = ('、' if l == 'zh' else ', ').join(tx('ai_on' if ok else 'ai_off', l, name=name) for name, ok in protected)
     print(tx('status_ai', l, state=state or tx('ai_absent', l)))
@@ -425,7 +478,10 @@ def cmd_status(args) -> int:
         top, url, _key = _repo()
         vis = visibility.check(url)
         print()
-        print(tx('status_repo', l, top=top, url=url or tx('no_remote', l), vis=tx('vis_' + vis, l)))
+        shown = tx('vis_' + vis, l)
+        if vis == visibility.PRIVATE:
+            shown += tx('kind_' + visibility.private_kind(url), l)
+        print(tx('status_repo', l, top=top, url=url or tx('no_remote', l), vis=shown))
         override = hooks.repo_override(top)
         if override:
             print(tx('status_override', l, path=override))
@@ -493,6 +549,12 @@ def main(argv=None) -> int:
     a = sub.add_parser('allow', help='把報告的第幾項放行' if zh else 'allow an item from the last report')
     a.add_argument('numbers', type=int, nargs='+', metavar='N')
     a.add_argument('--everywhere', action='store_true', help='所有 repo 都放行' if zh else 'allow in every repository')
+    m = sub.add_parser('mark', help='標記 repo 永遠不公開（只提醒不擋），或改回照公開的標準檢查' if zh else
+                       'mark repositories that will never be public (reminders only), or undo it')
+    m.add_argument('kind', nargs='?', choices=['private-only', 'normal'])
+    m.add_argument('repos', nargs='*', metavar='owner/name', help='不在 repo 資料夾裡時，指定 repo（可以多個）' if zh else
+                   'repositories to mark when not run inside one')
+    m.add_argument('--list', action='store_true', help='列出標成永遠不公開的 repo' if zh else 'list repositories marked private-only')
     st = sub.add_parser('status', help='看有沒有裝好、指紋和規則' if zh else 'show what is installed and checked')
     st.add_argument('--find-repos', action='store_true', help='找出自己設了 hooks 資料夾的 repo' if zh else 'find repositories with their own hooks folder')
     u = sub.add_parser('uninstall', help='移除' if zh else 'remove')
@@ -504,7 +566,7 @@ def main(argv=None) -> int:
     sub.add_parser('guard')
     args = p.parse_args(argv)
     handlers = {'setup': cmd_setup, 'check': cmd_check, 'publish-check': cmd_publish, 'allow': cmd_allow,
-                'status': cmd_status, 'uninstall': cmd_uninstall, 'hook': cmd_hook, 'ci': cmd_ci,
+                'status': cmd_status, 'mark': cmd_mark, 'uninstall': cmd_uninstall, 'hook': cmd_hook, 'ci': cmd_ci,
                 'guard': lambda _args: agents.guard_main()}
     if not args.cmd:
         p.print_help()

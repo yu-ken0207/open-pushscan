@@ -1,12 +1,14 @@
 """Where settings live and how they are read. Nothing here is ever written into a repository.
 
 Folder (Linux/macOS ~/.config/open-pushscan, Windows %APPDATA%\\open-pushscan):
-  config.ini         language, team rules address, large file size, AI checks on/off
+  config.ini         language, team rules address, large file size, AI checks on/off, private hosts,
+                     commit_language (en: commit messages must be in English; off by default)
   fingerprints.txt   names and addresses that identify you (found by setup; you can add or remove lines)
   rules.txt          your own rules: a word per line, "re:" + regular expression, or "name<TAB>regular expression"
   allow.txt          regular expressions that are always fine
   skip.txt           paths (regular expressions) that are never checked
   allowed.json       items allowed with `open-pushscan allow`
+  private-only.txt   repositories marked with `open-pushscan mark private-only` (only reminded, never stopped)
   team/              a copy of your team's rules repository
   state/             last report of each repository, cache of public/private answers
 """
@@ -44,7 +46,8 @@ def ensure() -> None:
 
 # ---------------------------------------------------------------- config.ini
 
-DEFAULTS = {'language': 'auto', 'team_url': '', 'large_file_mb': '50', 'ai_checks': 'on', 'private_hosts': ''}
+DEFAULTS = {'language': 'auto', 'team_url': '', 'large_file_mb': '50', 'ai_checks': 'on', 'private_hosts': '',
+            'commit_language': ''}
 
 
 def load() -> configparser.ConfigParser:
@@ -161,6 +164,24 @@ def skip_patterns() -> list:
         except re.error:
             pass
     return out
+
+
+# ---------------------------------------------------------------- repositories that will never be public
+
+def private_only() -> set:
+    return {line.split('#')[0].strip().lower() for line in read_lines('private-only.txt') if line.split('#')[0].strip()}
+
+
+def set_private_only(repos: list, on: bool) -> None:
+    ensure()
+    marked = private_only()
+    marked = (marked | set(repos)) if on else (marked - set(repos))
+    with open(path('private-only.txt'), 'w', encoding='utf-8') as f:
+        f.write('# open-pushscan: repositories that will never be public. Commits and pushes to them are only reminded,\n'
+                '# not stopped. Change with `open-pushscan mark private-only` and `open-pushscan mark normal`.\n'
+                '# 永遠不會公開的 repo：commit 和 push 只提醒、不擋。\n')
+        for r in sorted(marked):
+            f.write(r + '\n')
 
 
 # ---------------------------------------------------------------- allowed items and reports

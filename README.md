@@ -54,7 +54,9 @@ If item 1 is fine: open-pushscan allow 1
   terminal you opened yourself, so an AI assistant cannot allow things for you. You can also add
   `open-pushscan: allow` to the end of that line; lines with it are listed on every commit, so if someone else added
   one, you will notice.
-- **Pushing to a private repository?** You get the same list as a reminder, but nothing is stopped.
+- **Pushing to a private repository?** It is stopped too. Private repositories often end up public one day; checked
+  like public ones from the first commit, they can simply be switched to public, with no history to throw away. For a
+  repository that will never be public, run `open-pushscan mark private-only` once; from then on you only get reminders.
 
 ## What it checks
 
@@ -69,19 +71,20 @@ If item 1 is fine: open-pushscan allow 1
 | Sensitive files | `.env`, `id_rsa`, `*.pem`, `credentials.json`, kubeconfig, AI chat logs, files over 50 MB |
 | Commit details | author name and email, commit messages, tag names |
 | Hidden file details | photo GPS, owner and device (JPEG, PNG, WebP, TIFF, HEIC); text hidden in PNG; author and company in PDF, Word, Excel and PowerPoint |
-| AI tool files | `CLAUDE.md`, `AGENTS.md`, `.cursor/` and similar notes for AI tools, AI signatures in commit messages |
+| AI tool traces | `CLAUDE.md`, `AGENTS.md`, `.cursor/` and similar notes for AI tools; AI signatures in commit messages; AI tool accounts as commit authors; files that say an AI tool wrote them; notes that call the author "the user" or read like an assistant reporting back |
 
 ## When it checks
 
-| | Public repository | Private repository |
-|---|---|---|
-| `git commit` | stops | reminds |
-| `git push` | stops | reminds |
-| `open-pushscan check` | lists everything | lists everything |
-| GitHub Action | stops | stops |
+| | Public repository | Private repository | Marked private-only |
+|---|---|---|---|
+| `git commit` | stops | stops | reminds |
+| `git push` | stops | stops | reminds |
+| `open-pushscan check` | lists everything | lists everything | lists everything |
+| GitHub Action | stops | stops | stops |
 
 If open-pushscan cannot tell whether a repository is public (no network, not on GitHub, no remote yet), it treats it
-as public.
+as public. Pushes to a folder on this computer, or to a company host listed in `private_hosts` in the settings, only
+get reminders.
 
 ## Commands
 
@@ -92,6 +95,7 @@ as public.
 | `open-pushscan check --history` | Check the whole history |
 | `open-pushscan publish-check` | Everything to look at before making a private repository public |
 | `open-pushscan allow N` | Stop reporting item N of the last report (asks you to confirm) |
+| `open-pushscan mark private-only` | Mark this repository as never public: reminders only from then on (asks you to confirm). Add `owner/name` to mark several at once; `mark normal` undoes it, `mark --list` shows them |
 | `open-pushscan status` | See what is installed and checked |
 | `open-pushscan uninstall` | Remove it (from git, Claude Code and Codex) |
 
@@ -101,6 +105,20 @@ as public.
 to clean it, and looks at releases, issues, pull requests and the wiki on GitHub. One thing to know: if you rewrite a
 repository's history, GitHub still keeps the old commits, readable by anyone who knows the commit id. Push the cleaned
 history to a brand-new repository instead of switching the old one to public.
+
+**A repository that will never be public.** Personal notes or a company project, say: run
+`open-pushscan mark private-only` once, and commits and pushes only get reminders. The mark is kept on this computer,
+not in the repository, so mark it again on another computer. Like allowing, it only works in a terminal you opened
+yourself; an AI assistant cannot do it for you.
+
+**Commit messages in English only.** Add this line to `config.ini` in the settings folder, and commit messages with
+Chinese, Japanese or Korean text are stopped. It is off by default; `open-pushscan status` shows where the settings
+folder is.
+
+```ini
+[open-pushscan]
+commit_language = en
+```
 
 **Team rules.** Put one name per line in a `.txt` file in a private GitHub repository and give your team read access. Each
 person runs `open-pushscan setup --team <address>`; the rules update once a day.
@@ -144,7 +162,7 @@ while `setup`'s hooks folder is in use):
 ```yaml
 repos:
   - repo: https://github.com/yu-ken0207/open-pushscan
-    rev: v0.3.1
+    rev: v0.4.0
     hooks:
       - id: open-pushscan
       - id: open-pushscan-commit-msg

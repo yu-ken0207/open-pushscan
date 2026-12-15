@@ -48,7 +48,7 @@ open-pushscan 擋下了這次推送（目的地是公開的 repo）
 
 - **照報告改**：改完再 commit 一次。
 - **確定沒問題**：`open-pushscan allow 1`（照報告上的編號）。執行時會再問你一次，而且只能在你自己開的終端機執行，AI 助手沒辦法替你放行。也可以在那一行最後面加上 `open-pushscan: allow`；加了這個的行，每次 commit 都會被列出來，萬一是別人加的，你也會發現。
-- **推到私人 repo**：一樣會列出來提醒你，但不會擋。
+- **推到私人 repo**：一樣會擋。私人 repo 常常哪天就改成公開了，從第一天就照公開的標準檢查，到時候直接改成公開就好，歷史不用砍掉重來。確定永遠不會公開的 repo，跑一次 `open-pushscan mark private-only`，之後只提醒、不擋。
 
 ## 檢查什麼
 
@@ -63,18 +63,18 @@ open-pushscan 擋下了這次推送（目的地是公開的 repo）
 | 敏感檔案 | `.env`、`id_rsa`、`*.pem`、`credentials.json`、kubeconfig、AI 對話紀錄、超過 50 MB 的檔案 |
 | commit 資訊 | 作者名字和 email、commit 訊息、標籤名稱 |
 | 檔案裡藏的資訊 | 照片的 GPS、擁有者和機型（JPEG、PNG、WebP、TIFF、HEIC）；PNG 夾帶的文字；PDF、Word、Excel、PowerPoint 的作者和公司 |
-| AI 工具的檔案 | `CLAUDE.md`、`AGENTS.md`、`.cursor/` 這類寫給 AI 工具的筆記、commit 訊息裡的 AI 署名 |
+| AI 工具的痕跡 | `CLAUDE.md`、`AGENTS.md`、`.cursor/` 這類寫給 AI 工具的筆記；commit 訊息裡的 AI 署名；作者是 AI 工具的帳號；註明「由某個 AI 工具產生」的檔案；把作者寫成「使用者」、像 AI 在回報的句子 |
 
 ## 什麼時候檢查
 
-| | 公開 repo | 私人 repo |
-|---|---|---|
-| `git commit` | 擋 | 提醒 |
-| `git push` | 擋 | 提醒 |
-| `open-pushscan check` | 全部列出來 | 全部列出來 |
-| GitHub Action | 擋 | 擋 |
+| | 公開 repo | 私人 repo | 標成永遠不公開的 repo |
+|---|---|---|---|
+| `git commit` | 擋 | 擋 | 提醒 |
+| `git push` | 擋 | 擋 | 提醒 |
+| `open-pushscan check` | 全部列出來 | 全部列出來 | 全部列出來 |
+| GitHub Action | 擋 | 擋 | 擋 |
 
-查不到 repo 是公開還是私人時（沒有網路、不在 GitHub、還沒設定遠端），一律當作公開。
+查不到 repo 是公開還是私人時（沒有網路、不在 GitHub、還沒設定遠端），一律當作公開。推到這台電腦上的資料夾，或推到設定裡 `private_hosts` 列出的公司內部主機，只會提醒。
 
 ## 指令
 
@@ -85,12 +85,22 @@ open-pushscan 擋下了這次推送（目的地是公開的 repo）
 | `open-pushscan check --history` | 檢查整段歷史 |
 | `open-pushscan publish-check` | 私人 repo 改公開前，該看的全部看一遍 |
 | `open-pushscan allow 編號` | 上一份報告的第幾項以後不再提醒（會請你確認） |
+| `open-pushscan mark private-only` | 把這個 repo 標成永遠不會公開，之後只提醒、不擋（會請你確認）；在後面加 `擁有者/名稱` 可以一次標好幾個，`mark normal` 改回來，`mark --list` 看清單 |
 | `open-pushscan status` | 看裝好了沒、在檢查什麼 |
 | `open-pushscan uninstall` | 移除（git、Claude Code、Codex 裡的都會拿掉） |
 
 ## 常見情況
 
 **私人 repo 要改公開。** 跑 `open-pushscan publish-check`。它會檢查整段歷史、告訴你怎麼清，也會看 GitHub 上的 Release、issue、PR 和 wiki。要特別注意：改寫過歷史的 repo，GitHub 還是會留著舊的 commit，知道 commit 編號的人就讀得到。清好的歷史請推到一個全新的 repo，不要直接把舊的改成公開。
+
+**永遠不會公開的 repo。** 例如個人筆記、公司的專案，跑一次 `open-pushscan mark private-only`，之後 commit 和 push 都只提醒。這個標記記在這台電腦上，不會放進 repo；換一台電腦要再標一次。跟放行一樣，只能在你自己開的終端機執行，AI 助手沒辦法替你標。
+
+**commit 訊息一律用英文。** 在設定資料夾的 `config.ini` 加上下面這行，commit 訊息有中文、日文或韓文時就會擋下來。預設是關的；設定資料夾在哪裡，跑 `open-pushscan status` 就會顯示。
+
+```ini
+[open-pushscan]
+commit_language = en
+```
 
 **團隊規則。** 在一個私人 GitHub repo 裡放 `.txt` 檔，一行一個名稱，再開讀取權限給團隊成員。每個人跑一次 `open-pushscan setup --team <網址>`，之後每天自動更新。
 
@@ -127,7 +137,7 @@ jobs:
 ```yaml
 repos:
   - repo: https://github.com/yu-ken0207/open-pushscan
-    rev: v0.3.1
+    rev: v0.4.0
     hooks:
       - id: open-pushscan
       - id: open-pushscan-commit-msg
